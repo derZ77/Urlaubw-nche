@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Urlaubsplaner (lokal/offline v3.3)</title>
+  <meta name="theme-color" content="#0b3a66" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand__icon" src="assets/icons/icon-192.png" alt="" />
+      <div class="brand__txt">
+        <div class="brand__title">Urlaubsplaner</div>
+        <div class="brand__sub">lokal/offline (v3.3)</div>
+      </div>
+    </div>
+
+    <div class="topbar__controls">
+      <label class="ctl">
+        <span>Jahr</span>
+        <select id="yearSelect" class="input"></select>
+      </label>
+
+      <button id="btnExport" class="btn btn--ghost" title="Export als JSON (Backup)">Export</button>
+      <label class="btn btn--ghost filebtn" title="Import aus JSON (Backup)">
+        Import
+        <input id="fileImport" type="file" accept="application/json" />
+      </label>
+
+      <button id="btnClearEmployees" class="btn btn--ghost" title="Alle Mitarbeiter löschen (Start leer)">Mitarbeiter leeren</button>
+
+      <button id="btnReset" class="btn btn--danger" title="Lokale Daten komplett löschen (Start leer)">Reset</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Navigation">
+    <button class="tab is-active" data-view="plan">Plan</button>
+    <button class="tab" data-view="wuensche">Wünsche</button>
+    <button class="tab" data-view="stamm">Stammdaten</button>
+    <button class="tab" data-view="hilfe">Hilfe</button>
+  </nav>
+
+  <main class="main">
+    <!-- PLAN -->
+    <section class="view" id="view-plan" data-view="plan">
+      <div class="panel">
+        <div class="panel__row">
+          <label class="ctl ctl--grow">
+            <span>Suche Mitarbeiter</span>
+            <input id="planSearch" class="input" placeholder="z. B. Hamad oder Altuama" />
+          </label>
+
+          <label class="ctl">
+            <span>Ansicht</span>
+            <select id="planScope" class="input">
+              <option value="month" selected>Monat</option>
+              <option value="year">Jahr (breit)</option>
+            </select>
+          </label>
+
+          <label class="ctl">
+            <span>Monat</span>
+            <select id="monthSelect" class="input"></select>
+          </label>
+
+          <label class="ctl">
+            <span>Max. gleichzeitig abwesend (optional)</span>
+            <input id="maxOff" class="input" type="number" min="1" step="1" placeholder="—" />
+          </label>
+
+          <label class="ctl">
+            <span>Zählweise</span>
+            <select id="countMode" class="input">
+              <option value="workdays" selected>Arbeitstage (Mo–Fr)</option>
+              <option value="alldays">Alle Tage</option>
+            </select>
+          </label>
+
+          <label class="ctl">
+            <span>Abwesenheit zählt</span>
+            <select id="planCountScope" class="input">
+              <option value="open+approved" selected>Offen + Genehmigt</option>
+              <option value="approved">Nur Genehmigt</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="legend">
+          <span class="chip"><span class="dot dot--vac"></span> Urlaub (offen)</span>
+          <span class="chip"><span class="dot dot--comp"></span> Ausgleich (offen)</span>
+          <span class="chip"><span class="dot dot--ok"></span> Genehmigt</span>
+          <span class="chip"><span class="dot dot--we"></span> Wochenende</span>
+          <span class="chip"><span class="dot dot--warn"></span> Über Max.</span>
+          <span class="muted">Hinweis: KW werden wie in Ihrer Excel-Logik als Sa–Fr berechnet.</span>
+        </div>
+      </div>
+
+      <div id="planGrid" class="gridwrap" aria-live="polite"></div>
+    </section>
+
+    <!-- WÜNSCHE -->
+    <section class="view is-hidden" id="view-wuensche" data-view="wuensche">
+      <div class="split">
+        <aside class="panel split__left">
+          <div class="panel__row">
+            <label class="ctl ctl--grow">
+              <span>Mitarbeiter suchen</span>
+              <input id="wishSearch" class="input" placeholder="Suchen…" />
+            </label>
+          </div>
+          <div id="wishList" class="list"></div>
+        </aside>
+
+        <section class="panel split__right">
+          <div class="panel__row">
+            <div class="hgroup">
+              <div class="hgroup__title" id="wishTitle">Bitte links einen Mitarbeiter wählen</div>
+              <div class="hgroup__sub muted">Urlaub und Ausgleich können getrennt erfasst werden. Innerhalb eines Zeitraums können einzelne <b>Kalenderwochen</b> genehmigt werden (KW-Chips). „Bestätigen“ fixiert die Genehmigungen; nicht genehmigte Wochen zählen danach nicht mehr.</div>
+            </div>
+
+            <div class="btnbar">
+              <button id="btnConfirm" class="btn btn--primary" disabled>Wochen bestätigen (fixieren)</button>
+              <button id="btnReopen" class="btn btn--ghost" disabled>Zurücksetzen</button>
+              <button id="btnAddVacation" class="btn btn--ghost" disabled>+ Urlaub</button>
+              <button id="btnAddCompPeriod" class="btn btn--ghost" disabled>+ Ausgleich</button>
+            </div>
+          </div>
+
+          <div class="panel__row">
+            <label class="ctl">
+              <span>Soziale Belange</span>
+              <select id="wishSocial" class="input" disabled>
+                <option value="">—</option>
+                <option value="Ja">Ja</option>
+                <option value="Nein">Nein</option>
+              </select>
+            </label>
+
+            <label class="ctl">
+              <span>Wunsch erfüllt</span>
+              <select id="wishFulfilled" class="input" disabled>
+                <option value="">—</option>
+                <option value="Ja">Ja</option>
+                <option value="Nein">Nein</option>
+              </select>
+            </label>
+
+            <label class="ctl">
+              <span>Ausgleich (Hinweis)</span>
+              <select id="wishComp" class="input" disabled>
+                <option value="">—</option>
+                <option value="Ja">Ja</option>
+                <option value="Nein">Nein</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="wishEditor" class="tablewrap"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- STAMMDATEN -->
+    <section class="view is-hidden" id="view-stamm" data-view="stamm">
+      <div class="panel">
+        <div class="panel__row">
+          <label class="ctl ctl--grow">
+            <span>Suche</span>
+            <input id="masterSearch" class="input" placeholder="Suchen…" />
+          </label>
+          <button id="btnAddEmp" class="btn btn--primary">Mitarbeiter hinzufügen</button>
+        </div>
+        <div id="masterTable" class="tablewrap"></div>
+      </div>
+    </section>
+
+    <!-- HILFE -->
+    <section class="view is-hidden" id="view-hilfe" data-view="hilfe">
+      <div class="panel prose">
+        <h2>Hilfe / Betrieb</h2>
+        <ul>
+          <li><b>Offline</b>: Nach dem ersten Laden kann die App über Service Worker offline laufen (bei Betrieb über <code>http://localhost</code>).</li>
+          <li><b>PWA installieren</b>: Im Browser-Menü „Zum Startbildschirm“ / „Installieren“ (abhängig vom Browser).</li>
+          <li><b>Import/Export</b>: Dieses MVP nutzt <b>JSON</b> für Backup/Transfer. (Direkter XLSX-Import ist als nächster Ausbauschritt möglich.)</li>
+          <li><b>KW-Logik</b>: KW werden wie in Ihrer Excel-Hilfstabelle berechnet: <b>KW = Samstag bis Freitag</b>.</li>
+        </ul>
+
+        <h3>Lokaler Start</h3>
+        <p>Im Projektordner:</p>
+        <pre><code>python -m http.server 8080</code></pre>
+        <p>Dann im Browser öffnen: <code>http://localhost:8080</code></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="muted">Daten werden lokal im Browser gespeichert (IndexedDB). Kein Upload, kein Server.</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
